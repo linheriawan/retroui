@@ -1,0 +1,49 @@
+# RetroShell Retro Theme Configuration
+current_theme: "retro"
+
+themes:
+  retro:
+    defaults:
+      fg_color: "32"        # Green text
+      bg_color: "40"        # Black background
+      border_color: "32"    # Green border
+
+styles:
+  # Widget type styles
+  Button:
+    border_style: "double"
+    bg_color: "40"          # Black background
+    fg_color: "32"          # Green text
+    border_color: "32"      # Green border
+    focus_color: "42"       # Green background when focused
+    press_color: "43"       # Yellow background when pressed
+
+  Panel:
+    border_color: "32"      # Green border
+    fg_color: "32"          # Green text
+
+  TextInput:
+    bg_color: "40"          # Black background
+    fg_color: "32"          # Green text
+    border_color: "32"      # Green border
+
+  # CSS-like classes
+  ".primary":
+    bg_color: "42"          # Green background
+    fg_color: "30"          # Black text
+    border_color: "32"      # Green border
+
+  ".danger":
+    bg_color: "41"          # Red background
+    fg_color: "37"          # White text
+    border_color: "31"      # Red border
+
+  ".warning":
+    bg_color: "43"          # Yellow background
+    fg_color: "30"          # Black text
+    border_color: "33"      # Yellow border
+
+  # ID-specific styles
+  "#exit-button":
+    bg_color: "41"          # Red background
+    border_color: "31"      # Red border

@@ -1,0 +1,44 @@
+# RetroShell Cyberpunk Theme Configuration
+current_theme: "cyberpunk"
+
+themes:
+  cyberpunk:
+    defaults:
+      fg_color: "96"        # Bright cyan text
+      bg_color: "40"        # Black background
+      border_color: "95"    # Bright magenta border
+
+styles:
+  # Widget type styles
+  Button:
+    border_style: "thick"
+    bg_color: "45"          # Magenta background
+    fg_color: "30"          # Black text
+    border_color: "95"      # Bright magenta border
+    focus_color: "46"       # Cyan background when focused
+    press_color: "44"       # Blue background when pressed
+
+  Panel:
+    border_color: "96"      # Bright cyan border
+    fg_color: "96"          # Bright cyan text
+
+  TextInput:
+    bg_color: "40"          # Black background
+    fg_color: "96"          # Bright cyan text
+    border_color: "93"      # Bright yellow border
+
+  # CSS-like classes
+  ".primary":
+    bg_color: "44"          # Blue background
+    fg_color: "96"          # Bright cyan text
+    border_color: "94"      # Bright blue border
+
+  ".danger":
+    bg_color: "41"          # Red background
+    fg_color: "95"          # Bright magenta text
+    border_color: "91"      # Bright red border
+
+  ".neon":
+    bg_color: "40"          # Black background
+    fg_color: "92"          # Bright green text
+    border_color: "92"      # Bright green border
