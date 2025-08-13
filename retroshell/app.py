@@ -6,9 +6,8 @@ import signal
 import time
 from typing import Optional, Callable, List
 
-from .terminal_manager import TerminalManager, TerminalApp
-from .flow_layout import FlowLayoutEngine, FlowContainer
-from .widgets import Widget
+from .terminal import TerminalManager, TerminalApp
+from .layout import FlowLayoutEngine, FlowContainer, Widget
 from .styles import StyleSheet, create_default_stylesheet
 from .config import RetroConfig
 

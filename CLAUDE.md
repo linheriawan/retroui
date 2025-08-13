@@ -6,6 +6,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 RetroShell is a minimal, zero-dependency retro terminal UI library for Python that provides clean, Textual-like terminal interfaces. The library uses copied mechanisms from Rich and Textual for reliable terminal control without external dependencies.
 
+refer to textual and rich on how they make beautifull widget:
+./kledge/textual <-- cloned textual github repo
+./kledge/rich <-- cloned rich github repo
+
 ## Development Commands
 
 ### Installation and Setup
@@ -23,8 +27,36 @@ python3 example.py
 python3 example.py
 ```
 
+## Architecture Overview  
 
-## Architecture Overview
+### expected **coding pattern** of example.py
+```py
+layout=Layout()
+
+text=Widget.text("the text", size="10pt", color="white", style="bolder" )
+button1=Widget.button("Label",
+   color=dict( 
+      normal=dict(bg="dark-green",tx="white"),
+      selected=dict(bg="blue",tx="gray" )
+   ) )
+
+Header=layout.container([text,button], gap="2px", direction="horizontal", weight="top left")
+Body=layout.container([SideBar,Content], gap="2px", direction="horizontal", weight="center center") 
+layout.arrange([Header,Body,Footer], gap="2px", direction="vertical" )
+```
+
+### expected **Layout Trial** of example.py
+- full width layout
+┌───────────┬───────────────────────────────────┐  
+│ [Text]    │                        [Button]   │  -> top most  
+├───────────┼───────────────────────────────────┤  
+│ [Button]  │  [Scrollable Container]           │  
+│ [Button]  │                                   │  -> terminal windows size - header - footer  
+│ [Button]  │  [Text] [InputText] [Button]      │  
+├───────────┴───────────────────────────────────┤  
+│        [Button] [Button]                      │  -> bottom most
+└───────────────────────────────────────────────┘  
+
 ### Principle
 **Critical Problem**
 - scrolling on terminal is make the UI scrolled down
@@ -32,40 +64,23 @@ python3 example.py
    - the window backgound, text color
    - text: size, color, style(bold,italic,regular)
    - widget (button, panel) background and text color, border, border size, border-color
-
++ The issue is that the horizontal container layout uses equal distribution (width_per_container = available_width // 
+  len(self.containers)). But looking at the example.py structure:
+  - Sidebar should be narrow (maybe 15-20 chars wide)
+  - Main body should take the remaining width
+The current logic gives equal width to both, but with gaps, this results in very narrow areas. 
+  
 **must do**
 - always use configuration for styling
 - coding layout must be simple, just define the widget value, its id/ref and where its nest to
+- group same purpose code in one directory ( button.py, inputtext.py -> widget )
 
 **void/musnt do**  
-- making example_*.py
-- hardcoded positioning or theming
-
-### Self-Contained Terminal System
-
-**Zero-Dependency Architecture** - All terminal control mechanisms are built-in:
-
-1. **Terminal Control** (`terminal_control.py`)
-   - Pure ANSI escape sequences copied from Rich's control.py
-   - Alternate screen buffer management: `\x1b[?1049h` / `\x1b[?1049l`
-   - Cursor positioning: `\x1b[{y+1};{x+1}H`
-   - Screen clearing and cursor visibility control
-
-2. **Live Display System** (`live_display.py`) 
-   - Non-blocking rendering with threading (copied from Rich's Live)
-   - Screen buffer management without scroll issues
-   - Automatic refresh and update cycles
-
-3. **Key Input Parser** (`key_parser.py`)
-   - Complete ANSI key sequence mapping from Textual
-   - Function keys, arrows, control combinations
-   - Cross-platform terminal compatibility
-
-4. **Color System** (`color_system.py`)
-   - RGB to ANSI color conversion
-   - Terminal capability detection
-   - Fallback to 16-color ANSI when needed
-
+- avoid making example_*.py
+- never use hardcoded positioning or theming
+- never add too much comment
+- never execute example.py or any code containing with terminal screen buffer (ask me to execute it)
+- avoid making version of code, always improve existing and do recreate if necessary
 
 ### Core Widget System
 All widgets inherit from abstract `Widget` base class:
@@ -78,19 +93,13 @@ Widgets support CSS-like styling through `StyledWidget` mixin and configuration 
 
 ### Layout Systems
 
-#### Flow Layout (`flow_layout.py`)
-- Div-like automatic positioning system
-- Widgets flow vertically or horizontally with configurable gaps
-- Supports nested containers for complex layouts
-- Percentage-based sizing: `width="100%"`, `height="50%"`
-
 #### Configuration-Driven Styling (`config.py`, `styles.py`)
 - YAML/JSON theme files in `themes/` directory
 - Widget-specific styling: `widgets.Panel.bg_color`
 - CSS-like selectors: `.primary`, `#submit-btn`  
 - Pure ANSI color codes with intelligent fallbacks
 
-### Terminal Management (`terminal_manager.py`)
+### Terminal Management
 - **Unified System**: Single terminal manager using copied Rich/Textual mechanisms
 - **Alternate Screen**: Reliable `\x1b[?1049h` entry with proper restoration
 - **Input Handling**: Raw terminal mode with complete key sequence parsing
@@ -122,28 +131,13 @@ Widgets support CSS-like styling through `StyledWidget` mixin and configuration 
 ## File Structure
 
 ### Core Library (`retroshell/`)
-
-**Terminal Control Layer** (Copied from Rich/Textual):
-- `terminal_control.py`: Pure ANSI escape sequences and control codes
-- `live_display.py`: Non-blocking rendering system with threading
 - `key_parser.py`: Complete ANSI key sequence mapping
 - `color_system.py`: RGB to ANSI color conversion
-- `terminal_manager.py`: Unified terminal management
-
-**Widget & Layout System**:
-- `app.py`: Main RetroApp with zero-dependency terminal control
-- `widgets.py`: Core widget classes (Panel, Button, TextInput)
-- `layout.py`: Absolute positioning layout engine
-- `flow_layout.py`: CSS-like flow layout with containers
-
-**Configuration & Styling**:
 - `config.py`: Configuration loading and widget styling
 - `styles.py`: CSS-like styling system with ANSI colors
-
-**Legacy Files** (Remove):
-- ~~`rich_app.py`~~ - Replaced by updated `app.py`
-- ~~`rich_terminal.py`~~ - Functionality moved to `terminal_manager.py`
-- ~~`terminal.py`~~ - Replaced by `terminal_control.py`
+- `app.py`: Main RetroApp with zero-dependency terminal control
+- `widgets/`: Core widget classes (Panel, Button, TextInput)
+- `layout/`: positioning layout engine
 
 ### Examples and Configuration  
 - `example.py`: Main demo with zero dependencies

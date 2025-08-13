@@ -2,7 +2,7 @@
 Key parsing with ANSI sequences copied from Textual's _ansi_sequences.py
 Provides cross-platform key parsing without external dependencies.
 """
-from typing import Dict, Tuple, Union, Optional
+from typing import Dict, Tuple, Union, Optional, List
 from enum import Enum
 
 
@@ -236,7 +236,7 @@ class KeyParser:
         self.buffer = ""
         self.max_sequence_length = max(len(seq) for seq in ANSI_SEQUENCES_KEYS.keys())
     
-    def feed(self, data: str) -> list[str]:
+    def feed(self, data: str) -> List[str]:
         """Feed data to parser and return list of parsed keys"""
         self.buffer += data
         keys = []

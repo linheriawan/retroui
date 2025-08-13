@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3:*)",
+      "Bash(mv:*)",
+      "Bash(mkdir:*)",
+      "Bash(pkill:*)"
+    ],
+    "deny": []
+  }
+}
