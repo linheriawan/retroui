@@ -4,6 +4,8 @@ Layout engine for responsive widget positioning with Rich-inspired container sys
 import re
 from typing import List, Tuple, Optional, Union, Dict, Any
 from .widgets import Widget, Panel, Button
+from ..config.loader import key as get_key, keys
+from ..utils.debug import debug_key, debug_layout, debug_widget
 
 
 class Layout:
@@ -160,8 +162,23 @@ class Layout:
         """Get all focusable widgets from the layout"""
         focusable = []
         for widget in self.get_all_widgets():
-            if hasattr(widget, 'handle_key') and widget.visible:
+            widget_type = type(widget).__name__
+            widget_focusable = getattr(widget, 'focusable', True)
+            widget_scrollable = getattr(widget, 'scrollable', False)
+            
+            # Debug what we're checking
+            debug_layout("focusable_check", widget_type, f"visible={widget.visible}, focusable={widget_focusable}, scrollable={widget_scrollable}, has_handle_key={hasattr(widget, 'handle_key')}")
+            
+            # Widget must be visible, focusable=True, and have handle_key method  
+            if (widget.visible and 
+                widget_focusable and 
+                hasattr(widget, 'handle_key')):
+                debug_layout("adding_focusable", widget_type, f"Added to focus list")
                 focusable.append(widget)
+            else:
+                debug_layout("skipping_widget", widget_type, f"Not focusable")
+        
+        debug_layout("focusable_widgets_total", "", f"Found {len(focusable)} focusable widgets")
         return focusable
     
     def update_focusable_widgets(self):
@@ -222,25 +239,78 @@ class Layout:
     
     def handle_key(self, key: str) -> bool:
         """Handle key input for the layout and widgets"""
+        debug_key(key, "Layout.handle_key")
+        focused_widget_name = type(self.focused_widget).__name__ if self.focused_widget else 'None'
+        debug_layout("handle_key", focused_widget_name, f"key={repr(key)}")
+        
         # First, let the focused widget handle the key
         if self.focused_widget and hasattr(self.focused_widget, 'handle_key'):
-            if self.focused_widget.handle_key(key):
+            debug_layout("trying_focused_widget", focused_widget_name)
+            result = self.focused_widget.handle_key(key)
+            debug_key(key, f"focused_widget[{focused_widget_name}].handle_key", result)
+            if result:
                 return True
         
+        # If focused widget didn't handle scroll keys, try all scrollable widgets
+        scroll_keys = ['up', 'down', 'scroll_up', 'scroll_down', 'pageup', 'pagedown', 'home', 'end']
+        if key in scroll_keys:
+            debug_layout("scroll_key_detected", "", f"key={repr(key)}")
+            scrollable_widgets = self._get_scrollable_widgets()
+            debug_layout("found_scrollable_widgets", "", f"count={len(scrollable_widgets)}")
+            for widget in scrollable_widgets:
+                widget_name = type(widget).__name__
+                debug_layout("trying_scrollable_widget", widget_name)
+                if hasattr(widget, 'handle_key') and widget.handle_key(key):
+                    debug_layout("scrollable_widget_handled", widget_name)
+                    return True
+        
         # If widget didn't handle it, check for layout navigation keys
-        if key == '\t':  # Tab - next focus
+        if key == 'tab':  # Tab - next focus
             self.next_focus()
             return True
-        elif key == '\033[Z':  # Shift+Tab - previous focus
+        elif key == 'shift+tab':  # Shift+Tab - previous focus
             self.previous_focus() 
             return True
-        elif key == '\r' or key == '\n':  # Enter - activate focused widget
+        elif key == 'enter':  # Enter - activate focused widget
             if self.focused_widget and hasattr(self.focused_widget, 'on_click'):
                 if self.focused_widget.on_click:
                     self.focused_widget.on_click(self.focused_widget)
                 return True
         
         return False
+    
+    def handle_mouse(self, x: int, y: int, event: str) -> bool:
+        """Handle mouse events by routing to appropriate widgets"""
+        debug_layout("handle_mouse", "", f"event={event}, x={x}, y={y}")
+        
+        # Find the widget at the mouse position
+        all_widgets = self.get_all_widgets()
+        for widget in reversed(all_widgets):  # Check top-most widgets first
+            if (widget.visible and 
+                hasattr(widget, 'handle_mouse') and
+                widget.x <= x < widget.x + widget.width and
+                widget.y <= y < widget.y + widget.height):
+                
+                widget_name = type(widget).__name__
+                debug_layout("mouse_to_widget", widget_name, f"routing mouse to {widget_name}")
+                
+                if widget.handle_mouse(x, y, event):
+                    debug_layout("mouse_handled", widget_name, f"mouse handled by {widget_name}")
+                    return True
+        
+        debug_layout("mouse_not_handled", "", f"no widget handled mouse at ({x},{y})")
+        return False
+    
+    def _get_scrollable_widgets(self):
+        """Get all widgets that can handle scrolling"""
+        scrollable = []
+        all_widgets = self.get_all_widgets()
+        for widget in all_widgets:
+            # Check if widget is a Panel with scrollable content
+            if (hasattr(widget, 'content') and widget.content and 
+                hasattr(widget, 'scroll_offset') and hasattr(widget, 'max_scroll')):
+                scrollable.append(widget)
+        return scrollable
     
     def start(self, refresh_per_second: float = 10):
         """Start the layout in fullscreen terminal application"""
@@ -296,6 +366,10 @@ class LayoutContainer:
         if len(weight_parts) >= 2:
             self.vertical_weight = weight_parts[0]    # top, center, bottom
             self.horizontal_weight = weight_parts[1]  # left, center, right
+            
+            # Handle special "most" keyword for fixed height containers
+            if weight_parts[1] == "most":
+                self.horizontal_weight = "left"  # Default horizontal alignment for "most"
         else:
             self.vertical_weight = "center"
             self.horizontal_weight = "center"
@@ -399,11 +473,17 @@ class LayoutContainer:
                 
                 # Only set size if widget doesn't have explicit size
                 if not hasattr(widget, '_explicit_size') or not widget._explicit_size:
-                    widget.width = max(1, widget_width)  # Minimum width of 1
+                    # Respect content-sized width but allow layout height override
+                    if not hasattr(widget, '_content_sized_width') or not widget._content_sized_width:
+                        widget.width = max(1, widget_width)  # Minimum width of 1
                     widget.height = self.calculated_height  # Always fill container height when not explicit
                 
                 # Position widget within container bounds - ensure it fits
                 widget.x = self.calculated_x + x_offset
+                
+                # Widget positioning info
+                widget_type = type(widget).__name__
+                has_content_width = hasattr(widget, '_content_sized_width') and widget._content_sized_width
                 
                 # Apply vertical alignment within container bounds
                 if self.vertical_weight == "top":
@@ -411,7 +491,9 @@ class LayoutContainer:
                 elif self.vertical_weight == "bottom":
                     widget.y = max(self.calculated_y, self.calculated_y + self.calculated_height - widget.height)
                 else:  # center
-                    widget.y = self.calculated_y + max(0, (self.calculated_height - widget.height) // 2)
+                    # Fix centering calculation to avoid off-by-one positioning issues
+                    center_offset = (self.calculated_height - widget.height) // 2
+                    widget.y = self.calculated_y + center_offset
                 
                 # Final safety check - ensure we don't overflow the container
                 if widget.x + widget.width > self.calculated_x + self.calculated_width:
@@ -419,6 +501,7 @@ class LayoutContainer:
                 if widget.x < 0:
                     widget.x = 0
                 
+                # Use widget width for x_offset calculation
                 x_offset += widget.width + gap_px
     
     def _parse_size(self, size_str: str, reference: int) -> int:

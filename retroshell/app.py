@@ -9,7 +9,7 @@ from typing import Optional, Callable, List
 from .terminal import TerminalManager, TerminalApp
 from .layout import FlowLayoutEngine, FlowContainer, Widget
 from .styles import StyleSheet, create_default_stylesheet
-from .config import RetroConfig
+from .config.loader import RetroConfigCompat as RetroConfig
 
 
 class RetroApp(TerminalApp):

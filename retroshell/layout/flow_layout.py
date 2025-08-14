@@ -207,7 +207,10 @@ class FlowLayoutEngine:
         all_widgets = self.get_all_widgets()
         focusable = []
         for widget in all_widgets:
-            if widget.visible and hasattr(widget, 'handle_key'):
+            # Widget must be visible, focusable=True, and have handle_key method  
+            if (widget.visible and 
+                getattr(widget, 'focusable', True) and 
+                hasattr(widget, 'handle_key')):
                 focusable.append(widget)
         return focusable
     

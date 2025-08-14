@@ -1,0 +1,8 @@
+default:
+  widgets:
+    Button:
+      bg_color: '47'
+      fg_color: '30'
+    Panel:
+      bg_color: '235'
+      fg_color: '97'

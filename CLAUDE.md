@@ -76,6 +76,7 @@ The current logic gives equal width to both, but with gaps, this results in very
 - group same purpose code in one directory ( button.py, inputtext.py -> widget )
 
 **void/musnt do**  
+- under any condition NEVER NEVER NEVER execute example.py or anything with screen buffer thing, it will break terminal function where claude code is running, and i dont want to start new session because of it
 - avoid making example_*.py
 - never use hardcoded positioning or theming
 - never add too much comment
@@ -93,7 +94,7 @@ Widgets support CSS-like styling through `StyledWidget` mixin and configuration 
 
 ### Layout Systems
 
-#### Configuration-Driven Styling (`config.py`, `styles.py`)
+#### Configuration-Driven Styling (`config/loader.py`, `styles.py`)
 - YAML/JSON theme files in `themes/` directory
 - Widget-specific styling: `widgets.Panel.bg_color`
 - CSS-like selectors: `.primary`, `#submit-btn`  
@@ -131,9 +132,7 @@ Widgets support CSS-like styling through `StyledWidget` mixin and configuration 
 ## File Structure
 
 ### Core Library (`retroshell/`)
-- `key_parser.py`: Complete ANSI key sequence mapping
-- `color_system.py`: RGB to ANSI color conversion
-- `config.py`: Configuration loading and widget styling
+- `config/loader.py`: Configuration loading and widget styling
 - `styles.py`: CSS-like styling system with ANSI colors
 - `app.py`: Main RetroApp with zero-dependency terminal control
 - `widgets/`: Core widget classes (Panel, Button, TextInput)
@@ -166,11 +165,28 @@ Widgets support CSS-like styling through `StyledWidget` mixin and configuration 
 - Ensure clean exit with `terminal_control.exit_alt_screen()` and cursor restoration
 - Parse all input through `key_parser.py` for cross-platform compatibility
 
+### Event Handler Configuration
+**Widget Key Handlers**: Each widget implements `handle_key(key: str) -> bool`
+- **TextInput**: Handles 'space', 'backspace', 'left', 'right', and printable characters
+- **Button**: Handles 'enter' and 'space' for activation  
+- **Panel**: Handles scroll keys ('up', 'down', 'pageup', 'pagedown', 'home', 'end')
+
+**Global Key Handlers**: Configure app-wide key handling
+- `RetroApp.on_key_press = handler_function` - runs before widget handlers
+- `TerminalApp(layout_renderer, key_handler=handler)` - raw terminal input handler
+
+**Key Format**: KeyParser converts raw input to standard key names:
+- Space: `' '` → `'space'` | Enter: `'\r'` → `'enter'` | Backspace: `'\x7f'` → `'backspace'`  
+- Arrows: `'\x1b[A'` → `'up'` | Ctrl+C: `'\x03'` → `'ctrl+c'` | Tab: `'\t'` → `'tab'`
+- Mouse events: `'\x1b[M...'` → ignored (prevents accidental exits)
+
+**Debug Event Handling**: `export RETROSHELL_DEBUG=1` → writes to `retroshell_debug.log`
+
 ### Implementation Strategy
 **Phase 1**: Copy core mechanisms from Rich/Textual
-- Extract ANSI sequences from `rich/control.py` → `terminal_control.py`
-- Copy Live display logic from `rich/live.py` → `live_display.py`
-- Port key sequences from `textual/_ansi_sequences.py` → `key_parser.py`
+- Extract ANSI sequences from `kledge/rich/control.py` → `terminal/terminal_control.py`
+- Copy Live display logic from `kledge/rich/live.py` → `terminal/live_display.py`
+- Port key sequences from `kledge/textual/_ansi_sequences.py` → `key_parser.py`
 
 **Phase 2**: Remove dependencies
 - Update `app.py` to use new terminal control modules

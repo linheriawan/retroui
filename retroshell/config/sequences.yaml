@@ -1,0 +1,128 @@
+# Terminal Control Sequences Configuration
+# This file defines all escape sequences used in RetroShell
+
+# Screen Control
+screen:
+  enter_alt_screen: "\x1b[?1049h"     # Enter alternate screen buffer
+  exit_alt_screen: "\x1b[?1049l"      # Exit alternate screen buffer
+  enable_alt_buffer: "\x1b[?47h"      # Enable alternate screen buffer  
+  disable_alt_buffer: "\x1b[?47l"     # Disable alternate screen buffer
+  clear_screen: "\x1b[H\x1b[2J"       # Clear screen and home cursor
+  home_cursor: "\x1b[H"               # Move cursor to home position
+
+# Line Control
+line:
+  disable_wrapping: "\x1b[?7l"        # Disable line wrapping
+  enable_wrapping: "\x1b[?7h"         # Enable line wrapping
+
+# Cursor Control
+cursor:
+  hide: "\x1b[?25l"                   # Hide cursor
+  show: "\x1b[?25h"                   # Show cursor
+  move_to: "\x1b[{row};{col}H"        # Move cursor to row, col (1-indexed)
+
+# Mouse Control
+mouse:
+  enable_reporting: "\x1b[?1000h"     # Enable mouse reporting
+  disable_reporting: "\x1b[?1000l"    # Disable mouse reporting
+  enable_wheel: "\x1b[?1015h"        # Enable mouse wheel/scroll events (urxvt mode)
+  disable_wheel: "\x1b[?1015l"       # Disable mouse wheel/scroll events
+  enable_motion: "\x1b[?1002h"       # Enable mouse motion events (for dragging)
+  disable_motion: "\x1b[?1002l"      # Disable mouse motion events
+  enable_sgr: "\x1b[?1006h"          # Enable SGR mouse format (better parsing)
+  disable_sgr: "\x1b[?1006l"         # Disable SGR mouse format
+
+# Focus Control
+focus:
+  enable_events: "\x1b[?1004h"        # Enable focus in/out events
+  disable_events: "\x1b[?1004l"       # Disable focus in/out events
+
+# Paste Control
+paste:
+  enable_bracketed: "\x1b[?2004h"     # Enable bracketed paste mode
+  disable_bracketed: "\x1b[?2004l"    # Disable bracketed paste mode
+
+# Color and Style Control
+style:
+  reset_all: "\x1b[0m"               # Reset all attributes
+  set_bg_color: "\x1b[{color}m"      # Set background color
+  set_fg_color: "\x1b[{color}m"      # Set foreground color
+
+# Input Key Sequences
+keys:
+  # Control keys
+  ctrl_c: "\x03"                      # Ctrl+C
+  escape: "\x1b"                      # Escape key
+  tab: "\t"                          # Tab key
+  shift_tab: "\x1b[Z"                # Shift+Tab
+  enter: "\r"                        # Enter/Return key
+  newline: "\n"                      # Newline
+
+  # Arrow keys
+  arrow_up: "\x1b[A"                 # Up arrow
+  arrow_down: "\x1b[B"               # Down arrow  
+  arrow_right: "\x1b[C"              # Right arrow
+  arrow_left: "\x1b[D"               # Left arrow
+
+  # Navigation keys
+  home: "\x1b[H"                     # Home key
+  end: "\x1b[F"                      # End key
+  page_up: "\x1b[5~"                 # Page Up
+  page_down: "\x1b[6~"               # Page Down
+
+  # Function keys
+  f1: "\x1b[OP"                      # F1
+  f2: "\x1b[OQ"                      # F2
+  f3: "\x1b[OR"                      # F3
+  f4: "\x1b[OS"                      # F4
+
+  # scroll
+  scrollUp: "\x1b[62~"
+  scrollDown: "\x1b[63~"
+
+# Key Groups for easier handling
+key_groups:
+  exit_keys:
+    - "ctrl_c"
+    - "escape"
+  
+  scroll_keys:
+    - "scrollUp"
+    - "scrollDown"
+    # - "arrow_up"
+    # - "arrow_down"
+    # - "page_up" 
+    # - "page_down"
+    # - "home"
+    # - "end"
+  
+  navigation_keys:
+    - "tab"
+    - "shift_tab"
+    - "enter"
+
+# Terminal Setup Sequence (order matters)
+setup_sequence:
+  - "screen.enter_alt_screen"
+  - "line.disable_wrapping"
+  - "screen.enable_alt_buffer"
+  - "mouse.enable_reporting"
+  - "mouse.enable_motion"
+  - "mouse.enable_wheel"
+  - "mouse.enable_sgr"
+  - "screen.clear_screen"
+  - "cursor.hide"
+
+# Terminal Cleanup Sequence (order matters)
+cleanup_sequence:
+  - "cursor.show"
+  - "mouse.disable_sgr"
+  - "mouse.disable_wheel"
+  - "mouse.disable_motion"
+  - "mouse.disable_reporting"
+  - "screen.disable_alt_buffer"
+  - "paste.disable_bracketed"
+  - "focus.disable_events"
+  - "line.enable_wrapping"
+  - "screen.exit_alt_screen"
+  - "style.reset_all"

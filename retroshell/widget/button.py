@@ -38,7 +38,11 @@ class Button(StyledWidget, Widget):
         """Render button with Textual-style clean appearance"""
         if not self.visible:
             return []
-        
+            
+        bg_color = '47'       # Light gray
+        fg_color = '30'       # Black
+        top_border = '107'    # Very light gray
+        bottom_border = '100' # Dark gray background
         # Textual-style colors based on state
         if self.pressed:
             # Active/pressed state - darker background
@@ -51,13 +55,7 @@ class Button(StyledWidget, Widget):
             bg_color = '44'       # Blue
             fg_color = '97'       # Bright white
             top_border = '104'    # Light blue  
-            bottom_border = '34'  # Dark blue
-        else:
-            # Normal state - clean gray
-            bg_color = '47'       # Light gray
-            fg_color = '30'       # Black
-            top_border = '107'    # Very light gray
-            bottom_border = '90'  # Dark gray
+            bottom_border = '34'  # Dark blue background
         
         lines = []
         
@@ -65,10 +63,12 @@ class Button(StyledWidget, Widget):
         for i in range(self.height):
             if i == 0:
                 # Top border line - full width colored line (Textual's border-top)
-                line = f"\033[{top_border}m{' ' * self.width}\033[0m"
+                line = f"\x1b[{top_border}m{' ' * self.width}\x1b[0m"
+
             elif i == self.height - 1:
                 # Bottom border line - full width colored line (Textual's border-bottom)  
-                line = f"\033[{bottom_border}m{' ' * self.width}\033[0m"
+                line = f"\x1b[{bottom_border}m{' ' * self.width}\x1b[0m"
+                
             else:
                 # Content line - center the text in the button
                 padding = (self.width - len(self.text)) // 2
@@ -77,7 +77,7 @@ class Button(StyledWidget, Widget):
                 
                 # Full button line with background color
                 content = left_pad + self.text + right_pad
-                line = f"\033[{bg_color};{fg_color}m{content}\033[0m"
+                line = f"\x1b[{bg_color};{fg_color}m{content}\x1b[0m"
             
             lines.append(line)
         
@@ -85,7 +85,7 @@ class Button(StyledWidget, Widget):
     
     def handle_key(self, key: str) -> bool:
         """Handle key press"""
-        if key in ('\r', '\n', ' '):  # Enter or Space
+        if key in ('enter', 'space'):  # KeyParser returns 'enter' and 'space'
             self.pressed = True
             if self.on_click:
                 self.on_click(self)

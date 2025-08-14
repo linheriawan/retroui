@@ -12,10 +12,10 @@ class LayoutRenderer:
     
     def __init__(self, layout):
         self.layout = layout
-        self.width = 80
-        self.height = 24
+        self.width = 182
+        self.height = 44
         self.bg_color = '235'  # Very dark gray
-        self._last_size = None
+        self._last_size = (self.width, self.height)
         
     def update_terminal_size(self):
         """Update terminal dimensions and detect resize"""
@@ -71,22 +71,35 @@ class LayoutRenderer:
                                 # Extract characters and colors from ANSI line
                                 chars, colors = self._parse_ansi_line(line)
                                 
-                                # Place characters in the buffer
+                                # Place characters in the buffer accounting for emoji visual width
+                                visual_x = 0  # Track visual column position
                                 for j, char in enumerate(chars):
-                                    char_x = x_pos + j
+                                    char_x = x_pos + visual_x
                                     if char_x < self.width:
                                         screen_buffer[y_pos][char_x] = char
                                         if j < len(colors):
                                             color_buffer[y_pos][char_x] = colors[j]
+                                        
+                                        # Calculate visual width of this character
+                                        char_visual_width = self._get_char_visual_width(char)
+                                        visual_x += char_visual_width
+                                        
+                                        # For wide characters, skip the next buffer position
+                                        if char_visual_width == 2 and char_x + 1 < self.width:
+                                            screen_buffer[y_pos][char_x + 1] = ''  # Mark as occupied by wide char
+                                    else:
+                                        break
                                 
                 except Exception:
                     # Skip problematic widgets but continue rendering others
                     continue
         
-        # Convert buffer to ANSI string
+        # Convert buffer to ANSI string with absolute cursor positioning
         result = []
         for y in range(self.height):
-            line_parts = []
+            # Move cursor to the beginning of the line
+            result.append(f'\x1b[{y+1};1H')  # Move to row y+1, column 1 (1-indexed)
+            
             current_color = None
             
             for x in range(self.width):
@@ -96,19 +109,22 @@ class LayoutRenderer:
                 # Only add color codes when color changes
                 if color != current_color:
                     if current_color is not None:
-                        line_parts.append('\x1b[0m')  # Reset
-                    line_parts.append(f'\x1b[{color}m')
+                        result.append('\x1b[0m')  # Reset
+                    result.append(f'\x1b[{color}m')
                     current_color = color
                 
-                line_parts.append(char)
+                result.append(char)
             
             # Reset at end of line
             if current_color is not None:
-                line_parts.append('\x1b[0m')
-            
-            result.append(''.join(line_parts))
+                result.append('\x1b[0m')
         
-        return '\n'.join(result)
+        return ''.join(result)
+    
+    def _get_char_visual_width(self, char):
+        """Get the visual width of a character in terminal columns"""
+        from ..utils.display import get_char_width
+        return get_char_width(char)
     
     def _parse_ansi_line(self, ansi_line: str) -> tuple:
         """Parse ANSI line into characters and colors"""
@@ -118,8 +134,8 @@ class LayoutRenderer:
         colors = []
         current_color = f'48;5;{self.bg_color}'  # Default background
         
-        # Find all ANSI sequences and text between them
-        ansi_pattern = re.compile(r'\x1b\[[0-9;]*m')
+        # Find all ANSI sequences and text between them - handle both \x1b and \033
+        ansi_pattern = re.compile(r'(?:\x1b|\033)\[[0-9;]*m')
         last_end = 0
         
         for match in ansi_pattern.finditer(ansi_line):
@@ -130,7 +146,13 @@ class LayoutRenderer:
                 colors.append(current_color)
             
             # Update current color from ANSI sequence
-            ansi_code = match.group()[2:-1]  # Remove \x1b[ and m
+            ansi_sequence = match.group()
+            # Handle both \x1b[ and \033[ formats
+            if ansi_sequence.startswith('\x1b['):
+                ansi_code = ansi_sequence[2:-1]  # Remove \x1b[ and m
+            else:  # \033[
+                ansi_code = ansi_sequence[2:-1]  # Remove \033[ and m
+                
             if ansi_code == '0':
                 current_color = f'48;5;{self.bg_color}'  # Reset to background
             elif ansi_code:

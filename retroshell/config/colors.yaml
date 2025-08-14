@@ -1,0 +1,119 @@
+# Color Definitions and Palettes for RetroShell
+
+# Standard ANSI Colors (0-15)
+ansi:
+  # Basic colors (0-7)
+  black: "0"
+  red: "1" 
+  green: "2"
+  yellow: "3"
+  blue: "4"
+  magenta: "5"
+  cyan: "6"
+  white: "7"
+  
+  # Bright colors (8-15)
+  bright_black: "8"
+  bright_red: "9"
+  bright_green: "10"
+  bright_yellow: "11"
+  bright_blue: "12"
+  bright_magenta: "13"
+  bright_cyan: "14"
+  bright_white: "15"
+
+# Extended 256-color palette (key colors)
+extended:
+  # Grays
+  dark_gray: "235"
+  medium_gray: "240"
+  light_gray: "250"
+  
+  # Common interface colors
+  primary_blue: "39"
+  success_green: "46"
+  warning_yellow: "226"
+  error_red: "196"
+  
+  # Background shades
+  very_dark: "232"
+  dark: "235"
+  medium_dark: "238"
+  medium: "244"
+  medium_light: "250"
+  light: "255"
+
+# RGB Color definitions (for terminals that support it)
+rgb:
+  # Brand colors
+  retro_blue: "#0066CC"
+  retro_green: "#00AA44"
+  retro_orange: "#FF6600"
+  
+  # Interface colors
+  background: "#1e1e1e"
+  foreground: "#d4d4d4"
+  accent: "#007ACC"
+  border: "#3e3e3e"
+
+# Color palettes for different themes
+palettes:
+  default:
+    background: "extended.dark"
+    foreground: "ansi.bright_white"
+    primary: "extended.primary_blue"
+    secondary: "extended.medium_gray"
+    success: "extended.success_green"
+    warning: "extended.warning_yellow"
+    error: "extended.error_red"
+    border: "extended.medium_dark"
+    
+  dark:
+    background: "extended.very_dark" 
+    foreground: "extended.light_gray"
+    primary: "ansi.bright_blue"
+    secondary: "extended.medium_gray"
+    success: "ansi.bright_green"
+    warning: "ansi.bright_yellow"
+    error: "ansi.bright_red"
+    border: "extended.dark_gray"
+    
+  light:
+    background: "ansi.white"
+    foreground: "ansi.black"
+    primary: "extended.primary_blue"
+    secondary: "extended.medium_gray"
+    success: "ansi.green"
+    warning: "ansi.yellow"
+    error: "ansi.red"
+    border: "extended.medium_gray"
+
+# Color roles for UI components
+roles:
+  text:
+    primary: "foreground"
+    secondary: "secondary"
+    muted: "secondary"
+    inverse: "background"
+    
+  button:
+    normal_bg: "extended.light_gray"
+    normal_fg: "ansi.black"
+    hover_bg: "primary"
+    hover_fg: "ansi.bright_white"
+    pressed_bg: "extended.medium_gray"
+    pressed_fg: "ansi.black"
+    
+  panel:
+    background: "background"
+    foreground: "foreground"
+    border: "border"
+    title_bg: "primary"
+    title_fg: "ansi.bright_white"
+    
+  input:
+    background: "extended.medium_dark"
+    foreground: "foreground"
+    border: "border"
+    focus_border: "primary"
+    placeholder: "secondary"

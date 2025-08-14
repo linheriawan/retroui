@@ -22,9 +22,8 @@ from .widget import Widget, Panel, Button, TextInput
 from .terminal import TerminalApp, TerminalManager, LiveDisplay, KeyParser
 
 # Configuration and styling
-from .config import RetroConfig
+from .config.loader import RetroConfigCompat as RetroConfig, ColorSystem, get_color_profile
 from .styles import StyledWidget
-from .color_system import ColorSystem
 
 __version__ = "1.0.0"
 __all__ = [

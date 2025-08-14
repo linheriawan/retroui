@@ -14,7 +14,7 @@ from typing import Optional, Callable, Any, List
 from .terminal_control import TerminalControl, enter_alt_screen, exit_alt_screen, hide_cursor, show_cursor
 from .key_parser import KeyParser
 from .live_display import LiveDisplay
-from ..color_system import get_color_profile
+from ..config.loader import get_color_profile
 
 
 class TerminalManager:

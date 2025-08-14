@@ -223,6 +223,18 @@ ANSI_SEQUENCES_KEYS: Dict[str, Union[Tuple[Keys, ...], str, IgnoredSequence]] = 
     "\x1b[5;2~": (Keys.ShiftPageUp,),
     "\x1b[6;2~": (Keys.ShiftPageDown,),
     
+    # Scroll events (tmux style)
+    "\x1b[62~": "scroll_up",
+    "\x1b[63~": "scroll_down", 
+    
+    # Mouse events - should be ignored to prevent exit triggers
+    # Mouse reports start with \x1b[M and are followed by 3 bytes
+    # We'll handle these in a special way in the parser
+    
+    # Focus events
+    "\x1b[I": IGNORE_SEQUENCE,  # Focus in
+    "\x1b[O": IGNORE_SEQUENCE,  # Focus out
+    
     # Ignored sequences (from Textual's ignore list)
     "\x1b[E": IGNORE_SEQUENCE,  # Numeric keypad 5 (not in number mode)
     "\x1b[G": IGNORE_SEQUENCE,  # Linux console
@@ -254,6 +266,107 @@ class KeyParser:
         """Parse next key from buffer"""
         if not self.buffer:
             return None
+        
+        # Debug logging
+        try:
+            from ..utils.debug import debug_log
+            debug_log(f"Parsing buffer: {repr(self.buffer[:20])}")
+        except:
+            pass
+        
+        # Handle mouse events first (they have variable length)
+        if self.buffer.startswith('\x1b[M') and len(self.buffer) >= 6:
+            # Mouse report: ESC[M + 3 bytes (button, x, y)
+            try:
+                from ..utils.debug import debug_log
+                mouse_data = self.buffer[:6]
+                debug_log(f"Mouse event: {repr(mouse_data)}")
+                
+                # Parse mouse event: ESC[M + button + x + y
+                button = ord(mouse_data[3]) - 32
+                x = ord(mouse_data[4]) - 32
+                y = ord(mouse_data[5]) - 32
+                
+                # Return mouse event data instead of ignoring
+                self.buffer = self.buffer[6:]
+                return f"mouse_{button}_{x}_{y}"
+            except:
+                pass
+            self.buffer = self.buffer[6:]  # Skip the entire mouse report
+            return IGNORE_SEQUENCE
+        
+        # Handle mouse wheel events (different format)
+        if self.buffer.startswith('\x1b[<'):
+            # SGR mouse format: ESC[<...m or ESC[<...M
+            end_pos = -1
+            for i, char in enumerate(self.buffer[3:], 3):
+                if char in ['m', 'M']:
+                    end_pos = i + 1
+                    break
+            if end_pos > 0:
+                # Extract the full sequence to check if it's a scroll event
+                sequence = self.buffer[:end_pos]
+                try:
+                    from ..utils.debug import debug_log
+                    debug_log(f"Mouse wheel sequence: {repr(sequence)}")
+                    
+                    # Parse SGR mouse format directly from the sequence string
+                    # Format: ESC[<button;x;yM or ESC[<button;x;ym
+                    try:
+                        # Extract the inner part between < and M/m
+                        inner = sequence[3:-1]  # Remove ESC[< and M/m
+                        parts = inner.split(';')
+                        
+                        if len(parts) >= 3:
+                            button = int(parts[0])
+                            x = int(parts[1])
+                            y = int(parts[2])
+                            press = sequence.endswith('M')
+                            
+                            debug_log(f"SGR mouse: button={button}, x={x}, y={y}, press={press}")
+                            
+                            # Check for wheel events - try different button codes
+                            # Standard wheel codes: 64=up, 65=down, 66=left, 67=right
+                            # Alternative codes: 4=up, 5=down (some terminals)
+                            # macOS might use other codes
+                            if button in [64, 4]:  # Wheel up
+                                debug_log(f"Converting button {button} to scroll_up")
+                                self.buffer = self.buffer[end_pos:]
+                                return 'scroll_up'
+                            elif button in [65, 5]:  # Wheel down
+                                debug_log(f"Converting button {button} to scroll_down") 
+                                self.buffer = self.buffer[end_pos:]
+                                return 'scroll_down'
+                            elif button == 66:  # Wheel left
+                                debug_log("Converting mouse wheel left to scroll_left")
+                                self.buffer = self.buffer[end_pos:]
+                                return 'scroll_left'
+                            elif button == 67:  # Wheel right
+                                debug_log("Converting mouse wheel right to scroll_right")
+                                self.buffer = self.buffer[end_pos:]
+                                return 'scroll_right'
+                            else:
+                                # Regular click/motion event
+                                if button >= 32:  # Motion events have button + 32
+                                    event_type = "motion"
+                                    actual_button = button - 32
+                                    debug_log(f"Mouse {event_type}: button={actual_button} at ({x},{y})")
+                                    self.buffer = self.buffer[end_pos:]
+                                    return f"mouse_{event_type}_{actual_button}_{x}_{y}"
+                                else:
+                                    event_type = "press" if press else "release"
+                                    debug_log(f"Mouse {event_type}: button={button} at ({x},{y})")
+                                    self.buffer = self.buffer[end_pos:]
+                                    return f"mouse_{event_type}_{button}_{x}_{y}"
+                                    
+                    except (ValueError, IndexError):
+                        debug_log(f"Failed to parse SGR sequence: {sequence}")
+                        pass
+                except:
+                    pass
+                
+                self.buffer = self.buffer[end_pos:]
+                return IGNORE_SEQUENCE
         
         # Try to match ANSI sequences (longest first)
         for length in range(min(len(self.buffer), self.max_sequence_length), 0, -1):

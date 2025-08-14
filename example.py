@@ -5,7 +5,7 @@ Implements Rich-style layout with proper area positioning
 """
 
 from retroshell.layout import Layout, Widget, Panel, Button, TextInput
-from retroshell.config import RetroConfig
+from retroshell.config.loader import RetroConfigCompat as RetroConfig
 
 
 def main():
@@ -28,7 +28,8 @@ def main():
     })
     
     # Create widgets
-    header_text = Widget.text("🚀 RetroShell Layout Demo", color="white")
+    header_text = Widget.text("""🚀 RetroShell Layout Demo 🚀 
+🚀 test with multi lines and with very long sentence that i hope can be trim using ellipsis""", color="white")
     header_button = Widget.button("Header Btn")
     
     # Sidebar buttons
@@ -36,27 +37,38 @@ def main():
     sidebar_button2 = Widget.button("Sidebar 2") 
     sidebar_button3 = Widget.button("Sidebar 3")
     
-    # Main content area - let layout calculate width automatically
-    scrollable_container = Panel(
-        x=0, y=0, width=30, height=10, 
-        title="Main Content Area",
+    # Main content area - scrollable container with text selection
+    scrollable_container = Widget.container(
         content=[
             "Welcome to RetroShell!",
             "",
-            "This demonstrates Rich-style layout:",
+            """This demonstrates Rich-style layout:
+            i hope this 3 quote works, and this widget should be taking over terminal scroll to be applied here
+            """,
             "✅ Header area (fixed height)",
-            "✅ Main area with sidebar + body",
+            "✅ Main area with sidebar + body", 
             "✅ Footer area (fixed height)",
             "",
             "Navigation:",
             "• TAB - Navigate between widgets",
-            "• ENTER - Activate focused widget", 
-            "• ESC - Exit application",
+            "• ENTER - Activate focused widget",
+            "• UP/DOWN arrows - Scroll this container", 
+            "• Shift+UP/DOWN - Text selection",
+            "• Ctrl+A - Select all text",
+            "• Ctrl+Y - Copy selection",
+            "• ESC - Clear selection or exit",
             "",
             "The layout automatically adapts to",
             "terminal resize and maintains proper",
             "proportions between areas.",
-        ]
+            "",
+            "This container is focusable and scrollable!",
+            "You can scroll through this content.",
+            "Try selecting text with Shift+arrows."
+        ],
+        scrollable=True,
+        title="Main Content Area",
+        width=30, height=10
     )
     # Mark it so layout will override the size
     scrollable_container._explicit_size = False
@@ -110,14 +122,14 @@ def main():
     try:
         print("Starting RetroShell fullscreen app... Press ESC or Ctrl+C to exit.")
         layout.start()
+        # Normal exit
+        print("🔄 Terminal restored to normal mode")
     except KeyboardInterrupt:
-        print("\n✅ Application stopped by user")
+        print("🔄 Terminal restored to normal mode")
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"❌ Error: {e}")
         import traceback
         traceback.print_exc()
-    finally:
-        # Ensure terminal is restored
         print("🔄 Terminal restored to normal mode")
 
 

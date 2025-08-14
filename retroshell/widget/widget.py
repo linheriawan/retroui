@@ -9,13 +9,14 @@ class Widget(ABC):
     """Base widget class"""
     
     def __init__(self, x=0, y=0, width=10, height=3, visible=True, 
-                 widget_class=None, widget_id=None, **kwargs):
+                 widget_class=None, widget_id=None, focusable=True, **kwargs):
         self.x = x  # Absolute position
         self.y = y
         self.width = width
         self.height = height
         self.visible = visible
         self.focused = False
+        self.focusable = focusable  # Control if widget can receive focus
         self.parent = None
         self.children: List['Widget'] = []
         self.widget_class = widget_class
@@ -31,11 +32,26 @@ class Widget(ABC):
     def text(content: str, size="12pt", color="white", style="regular"):
         """Create a text widget (Panel with text content)"""
         from .panel import Panel
+        from ..utils.display import get_text_width, get_max_line_width
         
-        panel = Panel(x=0, y=0, width=20, height=3, border=False, visible=True)
-        panel.content = [content]
+        # Split content into lines and calculate dimensions
+        lines = content.strip().split('\n')
+        # Calculate width as max display width of all lines
+        max_width = get_max_line_width([line.strip() for line in lines]) if lines else 1
+        # Height is number of lines
+        height = len(lines)
         
-        # Apply styling based on parameters
+        # Calculate display width for content sizing
+        
+        panel = Panel(x=0, y=0, width=max_width, height=height, border=False, visible=True, focusable=False)
+        panel.content = lines
+        
+        # Mark as content-sized - layout should respect width but can override height
+        panel._explicit_size = False
+        panel._content_sized_width = True  # Layout should respect this width
+        
+        # Use layout background by default (will be set by layout/config)
+        # Only apply foreground color based on parameters
         if color == "white":
             panel.style['fg_color'] = '97'
         elif color == "black":
@@ -46,6 +62,8 @@ class Widget(ABC):
             panel.style['fg_color'] = '32'
         elif color == "blue":
             panel.style['fg_color'] = '34'
+        
+        # Don't set bg_color - let it inherit from layout/config
         
         return panel
     
@@ -79,6 +97,27 @@ class Widget(ABC):
                             button.style['focus_color'] = '44;97'  # Blue bg, white text
         
         return button
+    
+    @staticmethod
+    def container(content=None, scrollable=False, title="", **kwargs):
+        """Create a container widget (Panel) with optional scrolling"""
+        from .panel import Panel
+        
+        # Ensure focusable is set correctly based on scrollable
+        if 'focusable' not in kwargs:
+            kwargs['focusable'] = scrollable
+        
+        # Debug logging for container creation
+        try:
+            from ..utils.debug import debug_widget
+            debug_widget("Widget", "container", f"Creating container: scrollable={scrollable}, focusable={kwargs['focusable']}")
+        except:
+            pass
+        
+        # Create panel with scrollable option
+        panel = Panel(content=content, scrollable=scrollable, title=title, **kwargs)
+        
+        return panel
     
     def add_child(self, widget: 'Widget'):
         """Add a child widget"""
@@ -115,3 +154,9 @@ class Widget(ABC):
         for child in self.children:
             if child != self:
                 child.set_focus(False)
+    
+    def get_display_width(self):
+        """Get the actual display width of the widget (may differ from width for emoji content)"""
+        # Default implementation returns the width property
+        # Override in subclasses that need special width calculation
+        return self.width

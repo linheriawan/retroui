@@ -10,6 +10,9 @@ import signal
 import atexit
 from contextlib import contextmanager
 from typing import Callable, Optional, Any
+from ..config.loader import seq, key as get_key, keys, apply_sec, flush_sec
+from ..utils.debug import debug_key, debug_log
+from .key_parser import KeyParser
 
 
 class TerminalApp:
@@ -28,6 +31,9 @@ class TerminalApp:
         
         # Layout for smart key handling
         self.layout = getattr(layout_renderer, 'layout', None)
+        
+        # Key parser for proper ANSI sequence handling
+        self.key_parser = KeyParser()
         
         # Setup signal handlers for graceful resize and cleanup
         signal.signal(signal.SIGWINCH, self._handle_resize)
@@ -80,11 +86,16 @@ class TerminalApp:
                 attrs_before = None
         
         try:
-            # Enter alternate screen
-            sys.stdout.write("\x1b[?1049h")  # Alt screen
-            sys.stdout.write("\x1b[?7l")     # Disable line wrapping
-            sys.stdout.write("\x1b[H\x1b[2J") # Clear and home
-            sys.stdout.flush()
+            # Enter alternate screen using config
+            apply_sec('screen.enter_alt_screen')
+            sys.stdout.write(seq('line.disable_wrapping'))
+            sys.stdout.write(seq('screen.enable_alt_buffer'))
+            sys.stdout.write(seq('mouse.enable_reporting'))
+            sys.stdout.write(seq('mouse.enable_motion'))
+            sys.stdout.write(seq('mouse.enable_wheel'))
+            sys.stdout.write(seq('mouse.enable_sgr'))
+            sys.stdout.write(seq('screen.clear_screen'))
+            flush_sec()
             
             # Configure terminal attributes for interactive mode
             if attrs_before and is_interactive:
@@ -106,9 +117,7 @@ class TerminalApp:
                     pass
             
             # Additional terminal control
-            sys.stdout.write("\x1b[?25l")     # Hide cursor
-            sys.stdout.write("\x1b[?1004h")   # Enable FocusIn/FocusOut
-            sys.stdout.write("\x1b[?2004h")   # Enable bracketed paste
+            sys.stdout.write(seq('cursor.hide'))
             sys.stdout.flush()
             
             self._in_alt_screen = True
@@ -125,14 +134,18 @@ class TerminalApp:
     def _cleanup_terminal(self, attrs_before=None):
         """Ensure terminal is properly restored"""
         try:
-            # Restore terminal state - order matters!
-            sys.stdout.write("\x1b[?25h")     # Show cursor
-            sys.stdout.write("\x1b[?2004l")   # Disable bracketed paste
-            sys.stdout.write("\x1b[?1004l")   # Disable FocusIn/FocusOut
-            sys.stdout.write("\x1b[?7h")      # Enable line wrapping
-            sys.stdout.write("\x1b[?1049l")   # Exit alt screen
-            sys.stdout.write("\x1b[0m")       # Reset all attributes
-            sys.stdout.write("\x1b[H\x1b[2J") # Clear screen
+            # Restore terminal state using config - order matters!
+            sys.stdout.write(seq('cursor.show'))
+            sys.stdout.write(seq('mouse.disable_sgr'))
+            sys.stdout.write(seq('mouse.disable_wheel'))
+            sys.stdout.write(seq('mouse.disable_motion'))
+            sys.stdout.write(seq('mouse.disable_reporting'))
+            sys.stdout.write(seq('screen.disable_alt_buffer'))
+            sys.stdout.write(seq('paste.disable_bracketed'))
+            sys.stdout.write(seq('focus.disable_events'))
+            sys.stdout.write(seq('line.enable_wrapping'))
+            sys.stdout.write(seq('screen.exit_alt_screen'))
+            sys.stdout.write(seq('style.reset_all'))
             sys.stdout.flush()
             
             self._in_alt_screen = False
@@ -146,7 +159,7 @@ class TerminalApp:
         except Exception:
             # Last resort cleanup
             try:
-                sys.stdout.write("\x1b[?1049l\x1b[0m\x1b[H\x1b[2J")
+                sys.stdout.write("\x1b[?25h\x1b[?1000l\x1b[?47l\x1b[?7h\x1b[?1049l\x1b[0m")
                 sys.stdout.flush()
             except:
                 pass
@@ -155,38 +168,103 @@ class TerminalApp:
         """Emergency cleanup function for atexit"""
         if self._in_alt_screen:
             try:
-                sys.stdout.write("\x1b[?1049l\x1b[0m\x1b[H\x1b[2J")
+                sys.stdout.write("\x1b[?25h\x1b[?1000l\x1b[?47l\x1b[?7h\x1b[?1049l\x1b[0m")
                 sys.stdout.flush()
             except:
                 pass
     
     def _read_key(self, timeout: float = 0.1) -> Optional[str]:
-        """Read a key with timeout"""
+        """Read and parse a key with timeout using proper ANSI sequence parsing"""
         try:
             if not sys.stdin.isatty():
-                # In non-interactive mode, simulate timeout
                 import time
                 time.sleep(timeout)
                 return None
             
             ready, _, _ = select.select([sys.stdin], [], [], timeout)
-            if ready:
-                return sys.stdin.read(1)
+            if not ready:
+                return None
+                
+            # Read available data (up to reasonable buffer size)
+            data = sys.stdin.buffer.read1(1024)
+            if not data:
+                return None
+                
+            # Decode the raw bytes
+            try:
+                text_data = data.decode('utf-8', errors='replace')
+            except UnicodeDecodeError:
+                # Fallback for non-UTF8 data
+                text_data = data.decode('latin-1', errors='replace')
+            
+            debug_log(f"Raw input data: {repr(text_data)}")
+            
+            # Feed to parser and get parsed keys
+            parsed_keys = self.key_parser.feed(text_data)
+            
+            # Return first parsed key if any
+            if parsed_keys:
+                key = parsed_keys[0]
+                debug_log(f"Parsed key: {repr(key)}")
+                return key
+            
             return None
+            
         except (OSError, KeyboardInterrupt):
-            return '\x03'  # Return Ctrl+C on error
+            return 'ctrl+c'  # Use the parsed key format
+        except Exception as e:
+            debug_log(f"Key reading error: {e}")
+            return None
     
     def _default_key_handler(self, key: str) -> bool:
         """Default key handler with smart layout/widget routing"""
+        debug_key(key, "TerminalApp._default_key_handler")
+        
         # Handle global terminal commands first
-        if key == '\x03' or key == '\x1b':  # Ctrl+C or Escape
+        if key == 'ctrl+c':  # KeyParser returns 'ctrl+c' for Ctrl+C
+            debug_log("Ctrl+C detected, stopping app")
+            self.stop()
+            return True
+        elif key == 'escape':  # KeyParser returns 'escape' for Escape key
+            debug_log("Escape key detected, stopping app")
             self.stop()
             return True
         
+        # Handle mouse events
+        if key.startswith('mouse_'):
+            return self._handle_mouse_event(key)
+        
         # Try to route to layout if available
         if self.layout and hasattr(self.layout, 'handle_key'):
-            if self.layout.handle_key(key):
+            debug_log("Routing key to layout")
+            result = self.layout.handle_key(key)
+            debug_key(key, "layout.handle_key", result)
+            if result:
                 return True
+        
+        return False
+    
+    def _handle_mouse_event(self, mouse_event: str) -> bool:
+        """Handle mouse events by routing them to appropriate widgets"""
+        try:
+            # Parse mouse event: mouse_{event_type}_{button}_{x}_{y}
+            parts = mouse_event.split('_')
+            if len(parts) < 4:
+                return False
+            
+            event_type = parts[1]  # press/release
+            button = int(parts[2])
+            x = int(parts[3])
+            y = int(parts[4]) if len(parts) > 4 else 0
+            
+            debug_log(f"Mouse event: {event_type} button={button} at ({x},{y})")
+            
+            if self.layout and hasattr(self.layout, 'handle_mouse'):
+                return self.layout.handle_mouse(x, y, mouse_event)
+                
+        except (ValueError, IndexError) as e:
+            debug_log(f"Error parsing mouse event: {e}")
+            return False
         
         return False
     
@@ -202,13 +280,17 @@ class TerminalApp:
                         # Handle input
                         key = self._read_key(timeout=1.0/self.refresh_rate)
                         if key:
+                            debug_key(key, "received")
                             # Process key through handler
                             handler = self.key_handler or self._default_key_handler
                             try:
-                                if handler(key):
+                                result = handler(key)
+                                debug_key(key, "handler_result", result)
+                                if result:
                                     self.needs_render = True
                             except Exception as e:
-                                # Log error but continue
+                                debug_log(f"Exception in key handler: {e}")
+                                # Continue on handler errors
                                 pass
                         
                         # Render if needed
@@ -226,7 +308,7 @@ class TerminalApp:
                             except Exception as e:
                                 # Continue on render errors
                                 pass
-                                
+                            
         except KeyboardInterrupt:
             self.running = False
     
